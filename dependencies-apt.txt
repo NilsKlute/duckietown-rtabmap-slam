@@ -8,3 +8,4 @@ libatlas-base-dev
 cmake
 build-essential
 git
+ccache

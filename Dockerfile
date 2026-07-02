@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.7
 # parameters
 ARG REPO_NAME="Vins"
 ARG DESCRIPTION="SLAM libray for Duckietown"
@@ -13,6 +14,23 @@ ARG DOCKER_REGISTRY=docker.io
 ARG BASE_IMAGE=dt-ros-commons
 ARG BASE_TAG=${DISTRO}-${ARCH}
 ARG LAUNCHER=default
+
+# build Ceres Solver in its own stage so source-code edits (which change
+# ./packages below) never invalidate this cache; only bumping the version
+# here or changing the base image will trigger a rebuild
+FROM ${DOCKER_REGISTRY}/duckietown/${BASE_IMAGE}:${BASE_TAG} as ceres-builder
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    cmake \
+    build-essential \
+    libgoogle-glog-dev \
+    libatlas-base-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN git clone --depth 1 --branch 1.14.0 https://github.com/ceres-solver/ceres-solver.git /tmp/ceres-solver && \
+    cd /tmp/ceres-solver && \
+    mkdir build && cd build && \
+    cmake -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF .. && \
+    make -j$(nproc) && make install
 
 # define base image
 FROM ${DOCKER_REGISTRY}/duckietown/${BASE_IMAGE}:${BASE_TAG} as base
@@ -60,6 +78,11 @@ ENV PIP_INDEX_URL=${PIP_INDEX_URL}
 COPY ./dependencies-py3.* "${REPO_PATH}/"
 RUN dt-pip3-install "${REPO_PATH}/dependencies-py3.*"
 
+# Ceres Solver, ROS deps (cv-bridge/image-transport/tf), glog, atlas, cmake and
+# build-essential are already installed above via dependencies-apt.txt/dt-apt-install
+# and via the ceres-builder stage above - no need to reinstall them here.
+COPY --from=ceres-builder /usr/local /usr/local
+
 # copy the source code
 COPY ./packages "${REPO_PATH}/packages"
 
@@ -67,30 +90,20 @@ COPY ./packages "${REPO_PATH}/packages"
 RUN mkdir "./support_files"
 COPY ./support_files "./support_files"
 
-# Install VINS-Fusion system dependencies
-RUN apt-get update && apt-get install -y \
-    ros-${ROS_DISTRO}-cv-bridge \
-    ros-${ROS_DISTRO}-image-transport \
-    ros-${ROS_DISTRO}-tf \
-    libgoogle-glog-dev \
-    libatlas-base-dev \
-    cmake \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
-
-# Build Ceres Solver inside the template container
-RUN cd /tmp && \
-    git clone https://github.com/ceres-solver/ceres-solver.git && \
-    cd ceres-solver && \
-    git checkout 1.14.0 && \
-    mkdir build && cd build && \
-    cmake .. && make -j$(nproc) && make install && \
-    rm -rf /tmp/ceres-solver
-
 # build packages
-RUN . /opt/ros/${ROS_DISTRO}/setup.sh && \
+# ccache is persisted via a BuildKit cache mount (not baked into the image layer)
+# so repeated builds after source edits reuse compiled objects for unchanged
+# translation units, even though catkin's own build/devel dirs are rebuilt fresh
+# every time (required since this workspace uses a "linked" devel layout - the
+# devel/ symlinks must point at real files inside the image, not a cache mount).
+ENV CCACHE_DIR=/ccache
+RUN --mount=type=cache,target=/ccache \
+    . /opt/ros/${ROS_DISTRO}/setup.sh && \
   catkin build \
-    --workspace ${CATKIN_WS_DIR}/
+    --workspace ${CATKIN_WS_DIR}/ \
+    --cmake-args \
+      -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+      -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
 # install launcher scripts
 COPY ./launchers/. "${LAUNCH_PATH}/"
