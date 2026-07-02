@@ -1,7 +1,7 @@
 # parameters
-ARG REPO_NAME="<REPO_NAME_HERE>"
-ARG DESCRIPTION="<DESCRIPTION_HERE>"
-ARG MAINTAINER="<YOUR_FULL_NAME> (<YOUR_EMAIL_ADDRESS>)"
+ARG REPO_NAME="Vins"
+ARG DESCRIPTION="SLAM libray for Duckietown"
+ARG MAINTAINER="Nils Klute (nils.klute@outlook.de)"
 # pick an icon from: https://fontawesome.com/v4.7.0/icons/
 ARG ICON="cube"
 
@@ -63,6 +63,30 @@ RUN dt-pip3-install "${REPO_PATH}/dependencies-py3.*"
 # copy the source code
 COPY ./packages "${REPO_PATH}/packages"
 
+# copy the support files
+RUN mkdir "./support_files"
+COPY ./support_files "./support_files"
+
+# Install VINS-Fusion system dependencies
+RUN apt-get update && apt-get install -y \
+    ros-${ROS_DISTRO}-cv-bridge \
+    ros-${ROS_DISTRO}-image-transport \
+    ros-${ROS_DISTRO}-tf \
+    libgoogle-glog-dev \
+    libatlas-base-dev \
+    cmake \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Build Ceres Solver inside the template container
+RUN cd /tmp && \
+    git clone https://github.com/ceres-solver/ceres-solver.git && \
+    cd ceres-solver && \
+    git checkout 1.14.0 && \
+    mkdir build && cd build && \
+    cmake .. && make -j$(nproc) && make install && \
+    rm -rf /tmp/ceres-solver
+
 # build packages
 RUN . /opt/ros/${ROS_DISTRO}/setup.sh && \
   catkin build \
@@ -71,6 +95,8 @@ RUN . /opt/ros/${ROS_DISTRO}/setup.sh && \
 # install launcher scripts
 COPY ./launchers/. "${LAUNCH_PATH}/"
 RUN dt-install-launchers "${LAUNCH_PATH}"
+
+RUN mkdir -p "/home/duckie/output/pose_graph"
 
 # define default command
 CMD ["bash", "-c", "dt-launcher-${DT_LAUNCHER}"]

@@ -1,23 +1,27 @@
 #!/bin/bash
 
+# Fetch environment variables and paths set up by the Duckietown base container
 source /environment.sh
 
-# initialize launch file
+# Initialize the internal Duckietown launchfile tracking systems
 dt-launchfile-init
 
 # YOUR CODE BELOW THIS LINE
 # ----------------------------------------------------------------------------
 
+# NOTE: DT_PROJECT_PATH points to the absolute directory of your template root inside the container.
+# We pass the config file path dynamically as an argument to our custom roslaunch file.
 
-# NOTE: Use the variable DT_REPO_PATH to know the absolute path to your code
-# NOTE: Use `dt-exec COMMAND` to run the main process (blocking process)
+echo "========================================================"
+echo "Starting VINS-Fusion Pipeline for mapping Duckietown..."
+echo "Configuration Path: ${CONFIG_PATH}"
+echo "========================================================"
 
-# launching app
-dt-exec echo "This is an empty launch script. Update it to launch your application."
-
+# Launching VINS with dt-exec handles the blocking process cleanly
+dt-exec roslaunch --wait vins duckiebot_vins.launch
 
 # ----------------------------------------------------------------------------
 # YOUR CODE ABOVE THIS LINE
 
-# wait for app to end
+# Gracefully manage node spin-down routines on container exit
 dt-launchfile-join

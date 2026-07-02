@@ -1,0 +1,65 @@
+%YAML:1.0
+
+# VINS-Fusion Configuration for myduckiebot (Visual-Inertial Monocular Mode)
+
+# Core Setup
+imu: 1                         # 1: Monocular + IMU configuration
+num_of_cam: 1                  # 1: Single camera data path
+
+# Topic Mapping adjusted for your bot's namespace
+imu_topic: "/myduckiebot/imu_node/raw"
+image0_topic: "/myduckiebot/camera_node/image/raw"
+output_path: "~/output/"
+
+cam0_calib: "cam0_pinhole.yaml"
+cam1_calib: "cam0_pinhole.yaml"
+
+# Camera Calibration Dimensions (Duckietown defaults)
+image_width: 640
+image_height: 480
+   
+# Extrinsic Parameters (Transformation Matrix from IMU to Camera)
+estimate_extrinsic: 1          # 1: Start with this guess, but dynamically optimize it online 
+                               # because rigid hand-eye alignment can drift on small chassis.
+
+# Approximate spatial alignment for standard Jetson Nano Duckiebots (DB21)
+body_T_cam0: !!opencv-matrix
+   rows: 4
+   cols: 4
+   dt: d
+   data: [0.0,  0.0,  1.0,  0.06,
+         -1.0,  0.0,  0.0,  0.00,
+          0.0, -1.0,  0.0,  0.05,
+          0.0,  0.0,  0.0,  1.00]
+
+# Multi-threading (keep enabled for real-time calculation)
+multiple_thread: 1
+
+# Feature Tracker Parameters
+max_cnt: 100                   # Lowered slightly from 150 to reduce C++ CPU overhead on smaller systems
+min_dist: 25                   # Minimum tracking spacing (pixels)
+freq: 10                       # Targeted internal publishing loop rate (Hz)
+F_threshold: 1.0               # RANSAC rejection filter gap (pixels)
+show_track: 1                  # Keep enabled to check visual loops in Rviz
+flow_back: 1                   # Forward-backward tracking check to ignore bad shadows on the road
+
+# Optimization Solvers (Tuned for low-latency embedded bounds)
+max_solver_time: 0.03          # Hard maximum solver slice execution limit (seconds)
+max_num_iterations: 6          # Dropped from 8 to prevent frame drop on the embedded hardware
+keyframe_parallax: 10.0        # Pixel shift limit forcing new layout anchors
+
+# Sensor Noise Parameters (Approximated for typical MPU-6050/9250 IMUs)
+acc_n: 0.2                     # Accelerometer raw measurement noise std deviation
+gyr_n: 0.02                    # Gyroscope raw measurement noise std deviation
+acc_w: 0.002                   # Accelerometer random walk standard drift
+gyr_w: 0.0002                  # Gyroscope random walk standard drift
+g_norm: 9.81000                # Target local gravity scale acceleration
+
+# Temporal Synchronization Calibration
+estimate_td: 1                 # 1: Automatically calibrate latency offsets between camera & IMU topics online
+td: 0.0                        # Initial temporal delay state gap (seconds)
+
+# Loop Closure & Map Storing Engine Configuration
+load_previous_pose_graph: 0    # Set to 1 if reloading a pre-existing run structure map
+pose_graph_save_path: "/home/duckie/output/pose_graph/"
+save_image: 0                  # Disabled (0) to save massive amounts of RAM during long runs
