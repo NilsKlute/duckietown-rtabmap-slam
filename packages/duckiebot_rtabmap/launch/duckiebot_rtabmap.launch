@@ -1,0 +1,44 @@
+<launch>
+    <!-- Camera only publishes compressed images -->
+    <node name="image_decompressor" pkg="image_transport" type="republish"
+      args="compressed in:=/myduckiebot/camera_node/image raw out:=/myduckiebot/camera_node/image/raw" />
+
+    <!-- The virtual duckiebot's camera driver publishes an empty header.frame_id on
+         both image and camera_info, which breaks tf-based lookups. This relay fills
+         it in with myduckiebot/camera_optical_frame (matching the static transform
+         below) and republishes on the *_framed topics that rtabmap actually consumes. -->
+    <node name="camera_frame_id_patcher" pkg="duckiebot_rtabmap" type="camera_frame_id_patcher.py" />
+
+    <!-- Camera -> base_footprint mounting extrinsic (confirmed against the real
+         deadreckoning_node child_frame_id; camera_optical_frame is our own name,
+         assigned by camera_frame_id_patcher above since the driver provides none). -->
+    <node pkg="tf2_ros" type="static_transform_publisher" name="base_to_camera_tf"
+          args="0.06 0 0.05 -0.5 0.5 -0.5 0.5 myduckiebot/base_footprint myduckiebot/camera_optical_frame" />
+
+    <include file="$(find rtabmap_launch)/launch/rtabmap.launch">
+      <arg name="depth"             value="false"/>
+      <arg name="subscribe_rgb"     value="true"/>
+      <arg name="visual_odometry"   value="false"/>
+      <arg name="odom_topic"        value="/myduckiebot/deadreckoning_node/odom"/>
+      <arg name="frame_id"          value="myduckiebot/base_footprint"/>
+      <arg name="rgb_topic"         value="/myduckiebot/camera_node/image/raw_framed"/>
+      <arg name="camera_info_topic" value="/myduckiebot/camera_node/camera_info_framed"/>
+      <arg name="approx_sync"       value="true"/>
+      <!-- deadreckoning_node does not publish /tf itself (confirmed), so rtabmap
+           must derive+publish the odom -> base_footprint link from the odom topic. -->
+      <arg name="publish_tf_odom"   value="true"/>
+      <arg name="database_path"     value="/home/duckie/output/pose_graph/rtabmap.db"/>
+      <!-- Vis/EpipolarGeometryVar raised above the 1.0 fallback that always
+           triggers (no 3D points available to recover scale, so registration
+           can never produce a real variance) - without this every loop closure
+           gets rejected regardless of how good the match actually is.
+           RGBD/MaxLoopClosureDistance (meters) is a spatial plausibility gate
+           against the odometry-tracked distance to the candidate, since the
+           geometric verification itself can't be trusted to reject bad matches
+           anymore once the variance check is loosened - tune this against how
+           much odometry drift accumulates over your loop. -->
+      <arg name="args"              value="--delete_db_on_start --Mem/UseOdomFeatures false --Vis/EstimationType 2 --Reg/Strategy 0 --Vis/EpipolarGeometryVar 1.5 --RGBD/MaxLoopClosureDistance 1.5 --RGBD/ProximityPathFilteringRadius 0.0"/>
+      <arg name="rtabmap_viz"       value="false"/>
+      <arg name="rviz"              value="false"/>
+    </include>
+</launch>

@@ -11,3 +11,8 @@
 # YOUR FILES LISTED BELOW THIS LINE (IMPORTANT: PREPEND !)
 # ----------------------------------------------------------------------------
 !support_files
+
+# TEMPORARY - for baking a corrected rtabmap.db into the image for a one-off
+# localization test since dts devel run mount passthrough isn't working yet.
+# Remove this + the matching COPY line in the Dockerfile once done testing.
+!tmp_pose_graph

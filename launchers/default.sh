@@ -9,16 +9,12 @@ dt-launchfile-init
 # YOUR CODE BELOW THIS LINE
 # ----------------------------------------------------------------------------
 
-# NOTE: DT_PROJECT_PATH points to the absolute directory of your template root inside the container.
-# We pass the config file path dynamically as an argument to our custom roslaunch file.
-
 echo "========================================================"
-echo "Starting VINS-Fusion Pipeline for mapping Duckietown..."
-echo "Configuration Path: ${CONFIG_PATH}"
+echo "Starting RTAB-Map SLAM Pipeline for mapping Duckietown..."
 echo "========================================================"
 
-# Launching VINS with dt-exec handles the blocking process cleanly
-dt-exec roslaunch --wait vins duckiebot_vins.launch
+# Launching rtabmap with dt-exec handles the blocking process cleanly
+dt-exec roslaunch --wait duckiebot_rtabmap duckiebot_rtabmap.launch
 
 # ----------------------------------------------------------------------------
 # YOUR CODE ABOVE THIS LINE

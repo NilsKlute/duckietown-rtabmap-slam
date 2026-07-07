@@ -15,23 +15,6 @@ ARG BASE_IMAGE=dt-ros-commons
 ARG BASE_TAG=${DISTRO}-${ARCH}
 ARG LAUNCHER=default
 
-# build Ceres Solver in its own stage so source-code edits (which change
-# ./packages below) never invalidate this cache; only bumping the version
-# here or changing the base image will trigger a rebuild
-FROM ${DOCKER_REGISTRY}/duckietown/${BASE_IMAGE}:${BASE_TAG} as ceres-builder
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    git \
-    cmake \
-    build-essential \
-    libgoogle-glog-dev \
-    libatlas-base-dev \
-    && rm -rf /var/lib/apt/lists/*
-RUN git clone --depth 1 --branch 1.14.0 https://github.com/ceres-solver/ceres-solver.git /tmp/ceres-solver && \
-    cd /tmp/ceres-solver && \
-    mkdir build && cd build && \
-    cmake -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF .. && \
-    make -j$(nproc) && make install
-
 # define base image
 FROM ${DOCKER_REGISTRY}/duckietown/${BASE_IMAGE}:${BASE_TAG} as base
 
@@ -78,38 +61,25 @@ ENV PIP_INDEX_URL=${PIP_INDEX_URL}
 COPY ./dependencies-py3.* "${REPO_PATH}/"
 RUN dt-pip3-install "${REPO_PATH}/dependencies-py3.*"
 
-# Ceres Solver, ROS deps (cv-bridge/image-transport/tf), glog, atlas, cmake and
-# build-essential are already installed above via dependencies-apt.txt/dt-apt-install
-# and via the ceres-builder stage above - no need to reinstall them here.
-COPY --from=ceres-builder /usr/local /usr/local
-
 # copy the source code
 COPY ./packages "${REPO_PATH}/packages"
 
-# copy the support files
-RUN mkdir "./support_files"
-COPY ./support_files "./support_files"
-
 # build packages
-# ccache is persisted via a BuildKit cache mount (not baked into the image layer)
-# so repeated builds after source edits reuse compiled objects for unchanged
-# translation units, even though catkin's own build/devel dirs are rebuilt fresh
-# every time (required since this workspace uses a "linked" devel layout - the
-# devel/ symlinks must point at real files inside the image, not a cache mount).
-ENV CCACHE_DIR=/ccache
-RUN --mount=type=cache,target=/ccache \
-    . /opt/ros/${ROS_DISTRO}/setup.sh && \
-  catkin build \
-    --workspace ${CATKIN_WS_DIR}/ \
-    --cmake-args \
-      -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-      -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+RUN . /opt/ros/${ROS_DISTRO}/setup.sh && \
+  catkin build --workspace ${CATKIN_WS_DIR}/
 
 # install launcher scripts
 COPY ./launchers/. "${LAUNCH_PATH}/"
 RUN dt-install-launchers "${LAUNCH_PATH}"
 
 RUN mkdir -p "/home/duckie/output/pose_graph"
+
+# TEMPORARY - bakes a corrected rtabmap.db into the image for a one-off
+# localization test since dts devel run mount passthrough isn't working yet.
+# Remove this line (+ tmp_pose_graph/ and its .dockerignore/.gitignore entries)
+# once done testing - COPY can only read from the build context (this repo),
+# never an arbitrary host path, which is why the absolute-path version failed.
+COPY ./tmp_pose_graph/rtabmap.db /home/duckie/output/pose_graph/rtabmap.db
 
 # define default command
 CMD ["bash", "-c", "dt-launcher-${DT_LAUNCHER}"]

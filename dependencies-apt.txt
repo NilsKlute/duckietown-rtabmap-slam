@@ -3,9 +3,4 @@ ros-noetic-cv-bridge
 ros-noetic-image-transport
 ros-noetic-compressed-image-transport
 ros-noetic-tf
-libgoogle-glog-dev
-libatlas-base-dev
-cmake
-build-essential
-git
-ccache
+ros-noetic-rtabmap-ros

@@ -1,0 +1,47 @@
+<launch>
+    <!-- Localization mode: match live camera+odometry against the existing,
+         hand-corrected map instead of building a new one. Before running this,
+         copy your corrected rtabmap.db (edited in rtabmap-databaseViewer on the
+         host) back into the container at the database_path below - this launch
+         file does NOT delete/rebuild the database like the mapping launch does. -->
+
+    <!-- Camera only publishes compressed images -->
+    <node name="image_decompressor" pkg="image_transport" type="republish"
+      args="compressed in:=/myduckiebot/camera_node/image raw out:=/myduckiebot/camera_node/image/raw" />
+
+    <!-- Same frame_id patch as the mapping launch - see duckiebot_rtabmap.launch -->
+    <node name="camera_frame_id_patcher" pkg="duckiebot_rtabmap" type="camera_frame_id_patcher.py" />
+
+    <!-- Same camera -> base_footprint mounting extrinsic as the mapping launch -->
+    <node pkg="tf2_ros" type="static_transform_publisher" name="base_to_camera_tf"
+          args="0.06 0 0.05 -0.5 0.5 -0.5 0.5 myduckiebot/base_footprint myduckiebot/camera_optical_frame" />
+
+    <include file="$(find rtabmap_launch)/launch/rtabmap.launch">
+      <arg name="depth"             value="false"/>
+      <arg name="subscribe_rgb"     value="true"/>
+      <arg name="visual_odometry"   value="false"/>
+      <arg name="odom_topic"        value="/myduckiebot/deadreckoning_node/odom"/>
+      <arg name="frame_id"          value="myduckiebot/base_footprint"/>
+      <arg name="rgb_topic"         value="/myduckiebot/camera_node/image/raw_framed"/>
+      <arg name="camera_info_topic" value="/myduckiebot/camera_node/camera_info_framed"/>
+      <arg name="approx_sync"       value="true"/>
+      <arg name="publish_tf_odom"   value="true"/>
+      <arg name="database_path"     value="/home/duckie/output/pose_graph/rtabmap.db"/>
+
+      <!-- Localization mode: don't add new nodes, match against the existing map. -->
+      <arg name="localization"      value="true"/>
+      <!-- Robot starts at the same physical spot every run, which is where
+           deadreckoning_node zeroes its odometry AND where node 1 of the map
+           sits (map's own origin) - so the starting pose in the map is identity. -->
+      <arg name="initial_pose"      value="0 0 0 0 0 0"/>
+
+      <!-- See duckiebot_rtabmap.launch for why these two are needed together:
+           Vis/EpipolarGeometryVar raised past the always-triggered 1.0 fallback,
+           gated by a RGBD/MaxLoopClosureDistance (meters) plausibility check
+           against odometry-tracked distance, since the geometric verification
+           itself can't independently reject bad matches once loosened. -->
+      <arg name="args"              value="--Mem/UseOdomFeatures false --Vis/EstimationType 2 --Reg/Strategy 0 --Vis/EpipolarGeometryVar 1.5 --RGBD/MaxLoopClosureDistance 1.5 --RGBD/ProximityPathFilteringRadius 0.0"/>
+      <arg name="rtabmap_viz"       value="false"/>
+      <arg name="rviz"              value="false"/>
+    </include>
+</launch>
