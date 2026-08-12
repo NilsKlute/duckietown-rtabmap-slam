@@ -8,5 +8,3 @@ html/*
 # otherwise CI thinks index not clean
 *.resolved
 
-# temporary local data for baking a test db into the image, never commit
-tmp_pose_graph/

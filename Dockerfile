@@ -79,7 +79,7 @@ RUN mkdir -p "/home/duckie/output/pose_graph"
 # Remove this line (+ tmp_pose_graph/ and its .dockerignore/.gitignore entries)
 # once done testing - COPY can only read from the build context (this repo),
 # never an arbitrary host path, which is why the absolute-path version failed.
-COPY ./tmp_pose_graph/rtabmap.db /home/duckie/output/pose_graph/rtabmap.db
+COPY ./loop_pose_graph/rtabmap.db /home/duckie/output/pose_graph/rtabmap.db
 
 # define default command
 CMD ["bash", "-c", "dt-launcher-${DT_LAUNCHER}"]

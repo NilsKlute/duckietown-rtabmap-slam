@@ -7,7 +7,9 @@
          both image and camera_info, which breaks tf-based lookups. This relay fills
          it in with myduckiebot/camera_optical_frame (matching the static transform
          below) and republishes on the *_framed topics that rtabmap actually consumes. -->
-    <node name="camera_frame_id_patcher" pkg="duckiebot_rtabmap" type="camera_frame_id_patcher.py" />
+    <node name="camera_frame_id_patcher" pkg="duckiebot_rtabmap" type="camera_frame_id_patcher.py">
+      <param name="veh" value="myduckiebot" />
+    </node>
 
     <!-- Camera -> base_footprint mounting extrinsic (confirmed against the real
          deadreckoning_node child_frame_id; camera_optical_frame is our own name,

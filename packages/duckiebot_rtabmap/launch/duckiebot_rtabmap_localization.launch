@@ -10,7 +10,9 @@
       args="compressed in:=/myduckiebot/camera_node/image raw out:=/myduckiebot/camera_node/image/raw" />
 
     <!-- Same frame_id patch as the mapping launch - see duckiebot_rtabmap.launch -->
-    <node name="camera_frame_id_patcher" pkg="duckiebot_rtabmap" type="camera_frame_id_patcher.py" />
+    <node name="camera_frame_id_patcher" pkg="duckiebot_rtabmap" type="camera_frame_id_patcher.py">
+      <param name="veh" value="myduckiebot" />
+    </node>
 
     <!-- Same camera -> base_footprint mounting extrinsic as the mapping launch -->
     <node pkg="tf2_ros" type="static_transform_publisher" name="base_to_camera_tf"
